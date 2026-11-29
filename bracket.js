@@ -59,3 +59,27 @@ $('delete-bracket').onclick=async()=>{
  catch(e){if(e.code==='BRACKET_DELETED')showDeleted();else status(e.message);}
  finally{busy=false;$('delete-bracket').disabled=false;}
 };
+
+
+// 成人組循環賽：登錄雙方積分，勝場優先、總積分次之。
+(()=>{
+ const style=el('style');style.textContent='.score-entry{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;color:#bbb;font-size:12px}.score-entry input{display:inline;width:76px;margin:0;padding:6px}.standings .tied td:last-child{color:#ffbdc4}#champion.is-tie{background:#4d4321;color:#ffe898}';document.head.append(style);
+ renderStandings=function(phase){
+  const holder=$('standings');if(!holder)return;holder.replaceChildren();holder.hidden=true;
+  if(data.format!=='adult-three-pools-round-robin'||phase.type!=='round-robin')return;
+  const matches=phase.rounds.flatMap(round=>Array.isArray(round)?round:(round.matches||[])),stats=new Map();
+  for(const match of matches){for(const player of [match.a,match.b])if(player&&!stats.has(player.id))stats.set(player.id,{player,played:0,wins:0,points:0});if(match.done&&match.winner&&match.a&&match.b){stats.get(match.a.id).played++;stats.get(match.b.id).played++;stats.get(match.winner.id).wins++;}if(match.scores&&match.a&&match.b){stats.get(match.a.id).points+=match.scores.a;stats.get(match.b.id).points+=match.scores.b;}}
+  if(!stats.size)return;const rows=[...stats.values()].sort((a,b)=>b.wins-a.wins||b.points-a.points||a.player.id-b.player.id),table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody'),hr=document.createElement('tr');
+  for(const label of ['選手','已賽','勝場','總積分'])hr.append(el('th',label));head.append(hr);
+  for(const row of rows){const tr=document.createElement('tr');tr.append(el('td','#'+row.player.id+' '+row.player.name),el('td',String(row.played)),el('td',String(row.wins)),el('td',String(row.points)));if(row.wins===rows[0].wins&&row.points===rows[0].points)tr.className='tied';body.append(tr);}
+  table.append(head,body);holder.append(el('h3','總決賽即時戰績（先比勝場，再比總積分）'),table);const complete=matches.length===3&&matches.every(m=>m.done&&m.scores),leaders=rows.filter(r=>r.wins===rows[0].wins&&r.points===rows[0].points),champ=$('champion');champ.classList.remove('is-tie');
+  if(complete&&leaders.length===1){champ.hidden=false;champ.textContent='CHAMPION / 冠軍　'+leaders[0].player.name;}else if(complete){champ.hidden=false;champ.classList.add('is-tie');champ.textContent='勝場與總積分相同 · 請主辦方確認名次';}holder.hidden=false;
+ };
+ const baseRender=render;render=function(){baseRender();const phase=schedulePhases()[activePhase];if(!phase||phase.type!=='round-robin')return;
+  $('format-note').textContent='三位組冠軍各進行兩場對戰；每場登錄雙方積分，名次先比勝場，再比總積分。若兩者相同，由主辦方確認。';
+  const matches=phase.rounds.flatMap(round=>Array.isArray(round)?round:(round.matches||[])),cards=[...document.querySelectorAll('#board .round.round-robin .match')];
+  cards.forEach((card,index)=>{const match=matches[index];if(!match)return;for(const side of ['a','b']){const player=match[side];if(data.canEdit){const line=el('label',undefined,'score-entry'),input=document.createElement('input');input.type='number';input.min='0';input.step='1';input.inputMode='numeric';input.dataset.score=side;input.setAttribute('aria-label',(player?player.name:'參賽者')+'積分');input.value=match.scores?String(match.scores[side]):'';line.append(el('span',(player?'#'+player.id+' '+player.name:'參賽者')+' 積分'),input);card.append(line);}else card.append(el('div','積分：'+(match.scores?match.scores[side]:'未登錄'),'score-entry'));}
+   if(data.canEdit){const buttons=[...card.querySelectorAll('button.player')];buttons.forEach((button,index)=>{const player=match[index===0?'a':'b'];button.onclick=async()=>{const inputs=[...card.querySelectorAll('input[data-score]')],values=inputs.map(input=>input.value.trim());if(values.length!==2||values.some(value=>value===''||!Number.isSafeInteger(Number(value))||Number(value)<0)){status('請先填入雙方 0 以上的整數積分。');return;}if(!player)return;if(match.winner&&match.winner.id!==player.id&&!confirm('改判勝者？受影響的後續結果會清除。'))return;await save({action:'winner',key:match.key,winner:player.id,scoreA:Number(values[0]),scoreB:Number(values[1])});};});}
+  });
+ };if(data)render();
+})();
