@@ -83,3 +83,14 @@ $('delete-bracket').onclick=async()=>{
   });
  };if(data)render();
 })();
+
+
+function resizeBoard(){
+ const viewport=$('viewport'),canvas=$('canvas'),board=$('board');if(!viewport||!canvas||!board)return;const width=board.scrollWidth,height=board.scrollHeight;if(!width||!height)return;const slider=$('zoom');scale=fitMode?Math.min(1,Math.max(.25,(viewport.clientWidth-8)/width)):(Number(slider?.value||100)/100);board.style.transform='scale('+scale+')';canvas.style.width=Math.ceil(width*scale)+'px';canvas.style.height=Math.ceil(height*scale)+'px';const output=$('zoom-value');if(output)output.value=Math.round(scale*100)+'%';
+}
+function bindControls(){
+ const refresh=$('refresh'),print=$('print'),share=$('share'),fit=$('fit'),actual=$('actual'),zoom=$('zoom'),fullscreen=$('fullscreen');if(refresh)refresh.onclick=()=>load();if(print)print.onclick=()=>window.print();
+ if(share)share.onclick=async()=>{if(!data?.published)return;const url=new URL(location.href);url.hash='';try{await navigator.clipboard.writeText(url.toString());status('觀賽連結已複製，可分享給參賽者。');}catch{status('請從網址列複製觀賽連結；管理授權不會放進分享連結。');}};
+ if(fit)fit.onclick=()=>{fitMode=true;resizeBoard();};if(actual)actual.onclick=()=>{fitMode=false;if(zoom)zoom.value='100';resizeBoard();};if(zoom)zoom.oninput=()=>{fitMode=false;resizeBoard();};if(fullscreen)fullscreen.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('tournament').requestFullscreen();}catch{status('瀏覽器未允許全螢幕顯示。');}};window.addEventListener('resize',()=>{if(fitMode)resizeBoard();});document.addEventListener('fullscreenchange',()=>{if(fitMode)resizeBoard();});
+}
+ensureBracketExtras();bindControls();load();window.setInterval(()=>load(true),10000);
