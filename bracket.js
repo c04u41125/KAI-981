@@ -49,7 +49,7 @@ function showDeleted(){
  try{sessionStorage.removeItem('bracket-edit-'+id);}catch{}
  $('tournament').hidden=true;$('board').replaceChildren();
  status('此賽程已刪除。');
- const link=el('a','返回公開賽程');link.href=registrationSchedule?'https://beyblade-x-registration-202611.c04u41125.chatgpt.site/schedule':'/KAI-981/bracket.html';$('status').append(document.createTextNode(' '),link);
+ const link=el('a','返回公開賽程');link.href='/KAI-981/bracket.html';$('status').append(document.createTextNode(' '),link);
 }
 $('delete-bracket').onclick=async()=>{
  if(busy||!data?.canEdit)return;
